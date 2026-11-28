@@ -17,7 +17,7 @@ setup() {
   export MOCK_WAZUH_INSTALLER="${BATS_TEST_TMPDIR}/mock-wazuh-install.sh"
   export MOCK_WAZUH_INSTALL_LOG="${BATS_TEST_TMPDIR}/wazuh-install-runs.log"
   export MOCK_WAZUH_INSTALLED="${BATS_TEST_TMPDIR}/wazuh-installed"
-  export MOCK_WAZUH_PACKAGE_INSTALLED="0"
+  export MOCK_WAZUH_PACKAGE_STATUS="absent"
 
   mkdir -p "${TEST_BIN}" "${LL_STATE_DIR}/state" "${WAZUH_INSTALL_WORKDIR}" "${TMPDIR}"
 
@@ -85,8 +85,8 @@ EOF
 
   cat > "${TEST_BIN}/dpkg-query" <<'EOF'
 #!/usr/bin/env bash
-if [[ "${MOCK_WAZUH_PACKAGE_INSTALLED}" == "1" ]]; then
-  printf 'installed\n'
+if [[ "${MOCK_WAZUH_PACKAGE_STATUS}" != "absent" ]]; then
+  printf '%s\n' "${MOCK_WAZUH_PACKAGE_STATUS}"
   exit 0
 fi
 exit 1
@@ -104,8 +104,9 @@ copy_install_script() {
 }
 
 run_wazuh_install() {
+  local test_path="${WAZUH_TEST_PATH:-${TEST_BIN}:${PATH}}"
   run env \
-    PATH="${TEST_BIN}:${PATH}" \
+    PATH="${test_path}" \
     LL_STATE_DIR="${LL_STATE_DIR}" \
     LL_TOOL="${LL_TOOL}" \
     LL_PRESET="${LL_PRESET}" \
@@ -117,7 +118,7 @@ run_wazuh_install() {
     MOCK_WAZUH_INSTALLER="${MOCK_WAZUH_INSTALLER}" \
     MOCK_WAZUH_INSTALL_LOG="${MOCK_WAZUH_INSTALL_LOG}" \
     MOCK_WAZUH_INSTALLED="${MOCK_WAZUH_INSTALLED}" \
-    MOCK_WAZUH_PACKAGE_INSTALLED="${MOCK_WAZUH_PACKAGE_INSTALLED}" \
+    MOCK_WAZUH_PACKAGE_STATUS="${MOCK_WAZUH_PACKAGE_STATUS}" \
     bash "${SCRIPT_UNDER_TEST}"
 }
 
@@ -184,11 +185,11 @@ run_wazuh_install() {
 }
 
 @test "Wazuh rerun refuses a stopped existing installation and records failed state" {
-  export MOCK_WAZUH_PACKAGE_INSTALLED="1"
+  export MOCK_WAZUH_PACKAGE_STATUS="installed"
   copy_install_script
   run_wazuh_install
   assert_failure
-  assert_output --partial "existing Wazuh installation detected"
+  assert_output --partial "existing Wazuh installation or partial package state detected"
   run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
   assert_success
   assert_output "failed"
@@ -201,7 +202,7 @@ run_wazuh_install() {
   copy_install_script
   run_wazuh_install
   assert_failure
-  assert_output --partial "existing Wazuh installation detected"
+  assert_output --partial "existing Wazuh installation or partial package state detected"
   run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
   assert_success
   assert_output "failed"
@@ -210,7 +211,7 @@ run_wazuh_install() {
 }
 
 @test "Wazuh rerun leaves an already running older deployment untouched" {
-  export MOCK_WAZUH_PACKAGE_INSTALLED="1"
+  export MOCK_WAZUH_PACKAGE_STATUS="installed"
   touch "${MOCK_WAZUH_INSTALLED}"
   copy_install_script
   run_wazuh_install
@@ -219,6 +220,50 @@ run_wazuh_install() {
   run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
   assert_success
   assert_output "deployed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh rerun refuses an unpacked package state" {
+  export MOCK_WAZUH_PACKAGE_STATUS="unpacked"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh rerun refuses a half-configured package state" {
+  export MOCK_WAZUH_PACKAGE_STATUS="half-configured"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh package refusal prints reason and writes failed state without jq" {
+  local minimal_bin="${BATS_TEST_TMPDIR}/minimal-bin"
+  export MOCK_WAZUH_PACKAGE_STATUS="half-installed"
+  mkdir -p "${minimal_bin}"
+  ln -s "$(command -v bash)" "${minimal_bin}/bash"
+  ln -s "$(command -v mkdir)" "${minimal_bin}/mkdir"
+  export WAZUH_TEST_PATH="${TEST_BIN}:${minimal_bin}"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
   run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
   assert_success
 }

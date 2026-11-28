@@ -120,11 +120,15 @@ trap cleanup_wazuh_tmp EXIT
 trap 'write_failed "deploy.sh aborted on line $LINENO"' ERR
 
 wazuh_installation_exists() {
-  local package
+  local package status
 
   for package in wazuh-manager wazuh-indexer wazuh-dashboard; do
-    if dpkg-query -W -f='${db:Status-Status}' "${package}" 2>/dev/null | grep -Fxq installed; then
-      return 0
+    if status="$(dpkg-query -W -f='${db:Status-Status}' "${package}" 2>/dev/null)"; then
+      case "${status}" in
+        installed|unpacked|half-installed|half-configured|triggers-awaited|triggers-pending|config-files)
+          return 0
+          ;;
+      esac
     fi
   done
 
@@ -161,7 +165,10 @@ fi
 # Do not run the upstream install workflow over an existing partial or stopped
 # deployment. It is not a supported in-place upgrade path and can disrupt data.
 if wazuh_installation_exists; then
-  write_failed "existing Wazuh installation detected; refusing an in-place upgrade or repair to protect the deployment"
+  reason="existing Wazuh installation or partial package state detected; refusing an in-place upgrade or repair to protect the deployment"
+  log "FAILED: ${reason}"
+  printf '{"component":"wazuh","status":"failed","error":"%s"}\n' "${reason}" > "${STATE_FILE}"
+  exit 1
 fi
 
 # Fresh install
