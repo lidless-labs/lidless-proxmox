@@ -53,6 +53,6 @@ Exit 0 only when the tool is genuinely usable: services active AND the real inte
 ## Checklist
 
 1. Create the three files (`chmod +x install.sh verify.sh`).
-2. `shellcheck --severity=warning tools/<name>/*.sh` clean.
+2. `shellcheck --severity=warning tools/<name>/*.sh` clean; the data-driven `tests/unit/test_tool_contract.bats` contract test passes.
 3. Add the tool to the README tools table.
 4. Smoke it: `LL_SMOKE=1 bash lib/deploy-one.sh <name>` on a Proxmox host, confirm `verify.sh` passes, tear the container down.

@@ -46,14 +46,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install jq
         run: sudo apt-get install -y -qq jq
-      - name: Every tool manifest is parseable JSON with the required keys
+      - name: Every tool manifest satisfies the resource contract
         run: |
           set -e
           for m in tools/*/manifest.jsonc; do
             echo "checking ${m}"
             sed 's://.*$::g' "${m}" | jq -e .name >/dev/null
             sed 's://.*$::g' "${m}" | jq -e .presets >/dev/null
-            sed 's://.*$::g' "${m}" | jq -e '.presets.standard.ram_mb' >/dev/null
+            for preset in minimal standard; do
+              for key in ram_mb disk_gb cores; do
+                sed 's://.*$::g' "${m}" | jq -e --arg preset "${preset}" --arg key "${key}" \
+                  '.presets[$preset][$key] | type == "number" and floor == . and . > 0' >/dev/null || {
+                    echo "${m}: .presets.${preset}.${key} must be a positive integer" >&2
+                    exit 1
+                  }
+              done
+            done
+            sed 's://.*$::g' "${m}" | jq -e \
+              '.ports | type == "array" and all(.[]; type == "number" and floor == . and . >= 1 and . <= 65535)' >/dev/null || {
+                echo "${m}: .ports must be an array of integers from 1 through 65535" >&2
+                exit 1
+              }
           done
 
   # Tier-2 functional smoke on a self-hosted Proxmox runner (real pct create +
