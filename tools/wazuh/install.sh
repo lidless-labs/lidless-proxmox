@@ -17,6 +17,7 @@ set -euo pipefail
 : "${LL_STATE_DIR:?LL_STATE_DIR must be set}"
 : "${LL_TOOL:=wazuh}"
 : "${WAZUH_INSTALL_WORKDIR:=/root}"
+: "${WAZUH_OSSEC_ROOT:=/var/ossec}"
 
 readonly WAZUH_INSTALL_VERSION="4.14.11"
 readonly WAZUH_INSTALL_URL="https://packages.wazuh.com/4.14/wazuh-install.sh"
@@ -117,7 +118,7 @@ wazuh_installation_exists() {
     fi
   done
 
-  [[ -d /var/ossec || -d /etc/wazuh-indexer || -d /etc/wazuh-dashboard ]]
+  [[ -d "${WAZUH_OSSEC_ROOT}" ]]
 }
 
 # Idempotency: if services are already running, refresh state and exit 0

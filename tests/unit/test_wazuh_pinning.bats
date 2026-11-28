@@ -11,6 +11,7 @@ setup() {
   export LL_PRESET="standard"
   export LL_NON_INTERACTIVE="1"
   export WAZUH_INSTALL_WORKDIR="${BATS_TEST_TMPDIR}/workdir"
+  export WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/host/var/ossec"
   export TMPDIR="${BATS_TEST_TMPDIR}/tmp"
   export MOCK_WAZUH_INSTALLER="${BATS_TEST_TMPDIR}/mock-wazuh-install.sh"
   export MOCK_WAZUH_INSTALL_LOG="${BATS_TEST_TMPDIR}/wazuh-install-runs.log"
@@ -109,6 +110,7 @@ run_wazuh_install() {
     LL_PRESET="${LL_PRESET}" \
     LL_NON_INTERACTIVE="${LL_NON_INTERACTIVE}" \
     WAZUH_INSTALL_WORKDIR="${WAZUH_INSTALL_WORKDIR}" \
+    WAZUH_OSSEC_ROOT="${WAZUH_OSSEC_ROOT}" \
     TMPDIR="${TMPDIR}" \
     MOCK_WAZUH_INSTALLER="${MOCK_WAZUH_INSTALLER}" \
     MOCK_WAZUH_INSTALL_LOG="${MOCK_WAZUH_INSTALL_LOG}" \
@@ -170,6 +172,19 @@ run_wazuh_install() {
 
 @test "Wazuh rerun refuses a stopped existing installation and records failed state" {
   export MOCK_WAZUH_PACKAGE_INSTALLED="1"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh detects an existing install under the configured fake root" {
+  mkdir -p "${WAZUH_OSSEC_ROOT}"
   copy_install_script
   run_wazuh_install
   assert_failure
