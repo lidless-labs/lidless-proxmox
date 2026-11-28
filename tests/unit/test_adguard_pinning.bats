@@ -255,6 +255,21 @@ assert_failed_state() {
   [[ "$(jq -r '.status' "${LL_STATE_DIR}/state/adguard.json")" == "deployed" ]]
 }
 
+@test "AdGuard upgrade leaves the running older release alone when the archive fails verification" {
+  install_mock "v0.107.52"
+  printf 'old-config\n' > "${INSTALL_DIR}/AdGuardHome.yaml"
+  printf 'tampered\n' >> "${MOCK_ADGUARD_TARBALL}"
+  run_adguard_install
+  assert_failure
+  assert_output --partial "checksum mismatch"
+  assert_failed_state
+  [[ ! -e "${MOCK_TAR_LOG}" ]]
+  [[ ! -e "${MOCK_SYSTEMCTL_LOG}" ]] || run grep -Fxq 'stop AdGuardHome' "${MOCK_SYSTEMCTL_LOG}"
+  [[ ! -e "${MOCK_SYSTEMCTL_LOG}" ]] || assert_failure
+  [[ "$("${INSTALL_DIR}/AdGuardHome" --version)" == "AdGuard Home, version v0.107.52" ]]
+  [[ "$(cat "${INSTALL_DIR}/AdGuardHome.yaml")" == "old-config" ]]
+}
+
 @test "AdGuard re-run on the pinned version skips download and keeps schema version 34" {
   install_mock "v0.107.80"
   run_adguard_install

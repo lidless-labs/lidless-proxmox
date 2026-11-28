@@ -112,12 +112,19 @@ download_adguard_archive() {
   if ! printf '%s  %s\n' "${expected_sha}" "${tmp}/agh.tar.gz" | sha256sum -c >/dev/null; then
     write_failed "checksum mismatch for ${aghpkg}; refusing to extract"
   fi
+  # Stop a running older release only once the new archive is verified, so a
+  # failed download or checksum leaves the existing service running.
+  if [[ -n "${upgrade_from}" ]]; then
+    systemctl stop AdGuardHome >/dev/null 2>&1 || write_failed "failed to stop AdGuard Home before upgrade"
+  fi
   if ! tar -xzf "${tmp}/agh.tar.gz" -C /opt; then
     write_failed "failed to extract verified AdGuard Home archive ${aghpkg}"
   fi
   cleanup_tmp
   tmp=""
 }
+
+upgrade_from=""
 
 # 1. Keep the installed binary in sync with the pinned config schema. An older
 # release must be stopped before its files are replaced in place.
@@ -128,7 +135,7 @@ fi
 if [[ "${installed_version}" != "${VER}" ]]; then
   if [[ -n "${installed_version}" ]]; then
     echo "[adguard] upgrading AdGuard Home ${installed_version} to ${VER}"
-    systemctl stop AdGuardHome >/dev/null 2>&1 || write_failed "failed to stop AdGuard Home before upgrade"
+    upgrade_from="${installed_version}"
   else
     echo "[adguard] installing AdGuard Home ${VER}"
   fi
