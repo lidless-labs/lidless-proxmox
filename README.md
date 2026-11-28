@@ -98,7 +98,7 @@ The installer reads these optional environment variables:
 | `LL_STATE_DIR` | `/var/lib/lidless` | Host-side root for deployment state and pulled-back secret files |
 | `LL_SECRETS_DIR` | `${LL_STATE_DIR}/secrets` | Host-side directory for pulled-back generated credentials |
 | `LL_LOG_FILE` | `/var/log/lidless-install.log` | Installer log file |
-| `LL_JSON_OUT` | `/root/` + `lidless-<tool>.json` | Path for the result JSON |
+| `LL_JSON_OUT` | `/root/lidless-<tool>.json` | Path for the result JSON | <!-- content-guard: allow infrastructure/root-path -->
 
 ### Advanced
 
