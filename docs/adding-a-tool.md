@@ -13,7 +13,7 @@ This is soc-stack's six-file component contract collapsed for standalone single-
 
 ## manifest.jsonc
 
-JSONC (JSON with `//` comments). CI strips comments and validates `.name`, `.presets`, and `.presets.standard.ram_mb`.
+JSONC (JSON with `//` comments). CI strips comments and checks `.name`, `.presets`, `.ports`, and positive integer `ram_mb`, `disk_gb`, and `cores` values in both the `minimal` and `standard` presets. Escape every `/` in manifest string values as `\/`; otherwise the `//` comment stripper can truncate URLs and paths.
 
 ```jsonc
 {
@@ -53,6 +53,6 @@ Exit 0 only when the tool is genuinely usable: services active AND the real inte
 ## Checklist
 
 1. Create the three files (`chmod +x install.sh verify.sh`).
-2. `shellcheck --severity=warning tools/<name>/*.sh` clean.
+2. `shellcheck --severity=warning tools/<name>/*.sh` clean; the data-driven `tests/unit/test_tool_contract.bats` contract test passes.
 3. Add the tool to the README tools table.
 4. Smoke it: `LL_SMOKE=1 bash lib/deploy-one.sh <name>` on a Proxmox host, confirm `verify.sh` passes, tear the container down.
