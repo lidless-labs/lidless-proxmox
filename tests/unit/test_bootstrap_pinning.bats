@@ -16,6 +16,7 @@ setup() {
   cat > "${STAGE}/${NAME}/lib/deploy-one.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "PAYLOAD-RAN tool=$1"
+echo "SEAM mode=${LL_TEST_MODE:-unset} dir=${LL_TEST_TOOLS_DIR:-unset}"
 EOF
   ( cd "${STAGE}" && tar -czf "${BATS_TEST_TMPDIR}/${NAME}.tar.gz" "${NAME}" )
   GOOD_SHA="$(sha256sum "${BATS_TEST_TMPDIR}/${NAME}.tar.gz" | awk '{print $1}')"
@@ -58,4 +59,20 @@ run_bootstrap() {
   assert_failure
   refute_output --partial "PAYLOAD-RAN"
   assert_output --partial "CHECKSUM MISMATCH"
+}
+
+@test "bootstrap clears test-only variables before running the payload" {
+  MOCK_SHA=good run env PATH="${BIN}:${PATH}" LL_VERSION=vtest LL_REPO="x/y" \
+    LL_TEST_MODE=1 LL_TEST_TOOLS_DIR=/nonexistent \
+    bash "${REPO_ROOT}/bootstrap.sh" someTool
+  assert_success
+  assert_output --partial "SEAM mode=unset dir=unset"
+}
+
+@test "bootstrap rejects an invalid tool name before downloading anything" {
+  run env PATH="${BIN}:${PATH}" LL_VERSION=vtest LL_REPO="x/y" \
+    bash "${REPO_ROOT}/bootstrap.sh" ../escape
+  assert_failure 2
+  assert_output --partial "invalid tool name"
+  refute_output --partial "PAYLOAD-RAN"
 }

@@ -28,6 +28,10 @@ set -euo pipefail
 LL_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LL_REPO_ROOT="$(cd "${LL_LIB_DIR}/.." && pwd)"
 LL_TOOLS_DIR="${LL_REPO_ROOT}/tools"
+# The test seam applies only when this file is sourced by the unit tests.
+if [[ "${BASH_SOURCE[0]}" != "${0}" && "${LL_TEST_MODE:-}" == "1" && -n "${LL_TEST_TOOLS_DIR:-}" ]]; then
+  LL_TOOLS_DIR="${LL_TEST_TOOLS_DIR}"
+fi
 
 : "${LL_PRESET:=standard}"
 : "${LL_BRIDGE:=vmbr0}"
@@ -64,9 +68,37 @@ source "${LL_LIB_DIR}/lxc.sh"
 read_manifest() {
   local tool="$1"
   local filter="$2"
+  validate_tool_name "${tool}" || return 2
   local m="${LL_TOOLS_DIR}/${tool}/manifest.jsonc"
   [[ -f "${m}" ]] || { msg_error "no manifest for tool: ${tool}"; return 1; }
   sed 's://.*$::g' "${m}" | jq -r "${filter}"
+}
+
+# validate_tool_name <tool>
+validate_tool_name() {
+  local tool="$1"
+  if [[ ! "${tool}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    msg_error "invalid tool name: ${tool}"
+    return 2
+  fi
+}
+
+# require_tool_files <tool>
+# Reject tools that cannot complete the install and verification flow.
+require_tool_files() {
+  local tool="$1"
+  validate_tool_name "${tool}" || return 2
+  local file
+  for file in manifest.jsonc install.sh verify.sh; do
+    if [[ ! -f "${LL_TOOLS_DIR}/${tool}/${file}" ]]; then
+      local hint=""
+      if [[ "${tool}" == "scratch" ]]; then
+        hint="; from a checkout, run bash tools/scratch/scratch.sh"
+      fi
+      msg_error "tool '${tool}' is missing required ${file}${hint}"
+      return 2
+    fi
+  done
 }
 
 # resolve_template <pattern>
@@ -91,7 +123,9 @@ resolve_template() {
 
 deploy_one() {
   local tool="$1"
+  validate_tool_name "${tool}" || return 2
   [[ -d "${LL_TOOLS_DIR}/${tool}" ]] || { msg_error "unknown tool: ${tool}"; return 2; }
+  require_tool_files "${tool}" || return 2
 
   local display
   display="$(read_manifest "${tool}" '.display_name // .name')" || return 2
@@ -240,6 +274,7 @@ deploy_one() {
 
 main() {
   local tool="${1:?usage: deploy-one.sh <tool>}"
+  validate_tool_name "${tool}" || return 2
 
   check_root            || return 1
   check_proxmox_version || return 1
@@ -249,6 +284,10 @@ main() {
   deploy_one "${tool}"
 }
 
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]] && [[ -z "${LL_TEST_MODE:-}" ]]; then
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  if [[ -n "${LL_TEST_MODE:-}" ]]; then
+    echo "deploy-one: LL_TEST_MODE is set; refusing to deploy. Unset it and run again." >&2
+    exit 2
+  fi
   main "$@"
 fi
