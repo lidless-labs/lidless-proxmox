@@ -1,3 +1,4 @@
+<!-- content-guard: allow infrastructure/root-path file -->
 <h1 align="center">lidless-proxmox</h1>
 
 <p align="center"><strong>Complete, one-command Proxmox LXC installers for the tools I actually run, each gated by a functional check so "installed" always means "works".</strong></p>
