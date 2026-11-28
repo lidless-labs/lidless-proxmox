@@ -15,12 +15,13 @@ setup() {
   export MOCK_WAZUH_INSTALLER="${BATS_TEST_TMPDIR}/mock-wazuh-install.sh"
   export MOCK_WAZUH_INSTALL_LOG="${BATS_TEST_TMPDIR}/wazuh-install-runs.log"
   export MOCK_WAZUH_INSTALLED="${BATS_TEST_TMPDIR}/wazuh-installed"
+  export MOCK_WAZUH_PACKAGE_INSTALLED="0"
 
   mkdir -p "${TEST_BIN}" "${LL_STATE_DIR}/state" "${WAZUH_INSTALL_WORKDIR}" "${TMPDIR}"
 
   cat > "${MOCK_WAZUH_INSTALLER}" <<'EOF'
 #!/usr/bin/env bash
-readonly wazuh_version=4.9.2
+readonly wazuh_version=4.14.11
 printf '%s\n' "$*" >> "${MOCK_WAZUH_INSTALL_LOG}"
 touch "${MOCK_WAZUH_INSTALLED}"
 EOF
@@ -79,6 +80,16 @@ fi
 exit 0
 EOF
   chmod +x "${TEST_BIN}/systemctl"
+
+  cat > "${TEST_BIN}/dpkg-query" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${MOCK_WAZUH_PACKAGE_INSTALLED}" == "1" ]]; then
+  printf 'installed\n'
+  exit 0
+fi
+exit 1
+EOF
+  chmod +x "${TEST_BIN}/dpkg-query"
 }
 
 copy_install_script() {
@@ -102,6 +113,7 @@ run_wazuh_install() {
     MOCK_WAZUH_INSTALLER="${MOCK_WAZUH_INSTALLER}" \
     MOCK_WAZUH_INSTALL_LOG="${MOCK_WAZUH_INSTALL_LOG}" \
     MOCK_WAZUH_INSTALLED="${MOCK_WAZUH_INSTALLED}" \
+    MOCK_WAZUH_PACKAGE_INSTALLED="${MOCK_WAZUH_PACKAGE_INSTALLED}" \
     bash "${SCRIPT_UNDER_TEST}"
 }
 
@@ -133,11 +145,11 @@ run_wazuh_install() {
   [[ "${manifest_capture_date}" == "${script_capture_date}" ]]
   [[ "${manifest_provenance_note}" == "${script_provenance_note}" ]]
   [[ "${manifest_sha}" =~ ^[0-9a-f]{64}$ ]]
-  [[ "${manifest_declared_version}" == "4.9.2" ]]
-  [[ "${manifest_release_url}" == "https://github.com/wazuh/wazuh-packages/releases/tag/v4.9.2" ]]
-  [[ "${manifest_source_repository}" == "https://github.com/wazuh/wazuh-packages" ]]
-  [[ "${manifest_capture_date}" == "2026-08-08" ]]
-  [[ "${manifest_provenance_note}" == *"release has no assets"* ]]
+  [[ "${manifest_declared_version}" == "4.14.11" ]]
+  [[ "${manifest_release_url}" == "https://github.com/wazuh/wazuh-installation-assistant/releases/tag/v4.14.11" ]]
+  [[ "${manifest_source_repository}" == "https://github.com/wazuh/wazuh-installation-assistant" ]]
+  [[ "${manifest_capture_date}" == "2026-11-28" ]]
+  [[ "${manifest_provenance_note}" == *"2026-11-25"* ]]
   [[ "${manifest_provenance_note}" == *"SHA-256"* ]]
 }
 
@@ -145,7 +157,7 @@ run_wazuh_install() {
   copy_install_script
   run_wazuh_install
   assert_success
-  assert_output --partial "Verified Wazuh installer 4.9.2"
+  assert_output --partial "Verified Wazuh installer 4.14.11"
   assert_output --partial "Wazuh deployment complete: https://192.0.2.10"
 
   run wc -l "${MOCK_WAZUH_INSTALL_LOG}"
@@ -153,6 +165,33 @@ run_wazuh_install() {
   run test -e "${LL_STATE_DIR}/state/wazuh.json"
   assert_success
   run test -z "$(find "${TMPDIR}" -mindepth 1 -maxdepth 1 -print -quit)"
+  assert_success
+}
+
+@test "Wazuh rerun refuses a stopped existing installation and records failed state" {
+  export MOCK_WAZUH_PACKAGE_INSTALLED="1"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh rerun leaves an already running older deployment untouched" {
+  export MOCK_WAZUH_PACKAGE_INSTALLED="1"
+  touch "${MOCK_WAZUH_INSTALLED}"
+  copy_install_script
+  run_wazuh_install
+  assert_success
+  assert_output --partial "Wazuh already installed and running, refreshing state"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "deployed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
   assert_success
 }
 
