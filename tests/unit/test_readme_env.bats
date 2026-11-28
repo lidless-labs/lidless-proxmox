@@ -48,14 +48,14 @@ expected_default() {
 
 read_user_env_names() {
   local references
-  references="$(grep -hoE '\$\{LL_[A-Z0-9_]+' \
+  references="$(grep -hoE '\$\{?LL_[A-Z0-9_]+' \
     "${REPO_ROOT}/bootstrap.sh" \
     "${REPO_ROOT}"/lib/*.sh \
     "${REPO_ROOT}"/tools/*.sh \
     "${REPO_ROOT}"/tools/*/*.sh)" || return 1
   [[ -n "${references}" ]] || return 1
   printf '%s\n' "${references}" \
-    | sed 's/^\${//' \
+    | sed -E 's/^\$\{?//' \
     | grep -vE '^(LL_LIB_DIR|LL_REPO_ROOT|LL_TOOLS_DIR|LL_TOOL|LL_NON_INTERACTIVE|_LL_EUID|LL_TEST_)' \
     | sort -u
 }

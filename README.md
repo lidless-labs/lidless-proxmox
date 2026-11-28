@@ -107,7 +107,7 @@ The installer, `bootstrap.sh` and the smoke reaper read these optional environme
 | `LL_VMID_START` | `200` (`9000` when `LL_SMOKE=1`) | First container ID to try. Starting inside the reaper band without `LL_SMOKE=1` makes the container eligible for deletion after `LL_REAPER_MAX_AGE_MIN`. |
 | `LL_HOSTNAME` | `ll-<tool>` (`ll-smoke-<tool>` when `LL_SMOKE=1`) | Override the container hostname |
 | `LL_INCLUDE_SECRETS_JSON` | `0` | Set to `1` to include raw credentials in the result JSON. The result JSON then holds plaintext credentials and should be handled like a secret. |
-| `LL_VERSION` | `v0.1.0` | Release version fetched by `bootstrap.sh` and written as `lidless_version` in result JSON. Direct result generation falls back to `dev` if unset. |
+| `LL_VERSION` | `v0.1.0` | Release version fetched by `bootstrap.sh`. When set in the environment it is also written as `lidless_version` in the result JSON, which otherwise records `dev`. |
 | `LL_REPO` | `lidless-labs/lidless-proxmox` | GitHub repository used by `bootstrap.sh` to fetch the release |
 | `LL_REAPER_LOG` | `/var/log/lidless-smoke-reaper.log` | Smoke reaper log file |
 | `LL_REAPER_MAX_AGE_MIN` | `90` | Maximum age in minutes before a smoke container is reaped |
