@@ -18,14 +18,25 @@ set -euo pipefail
 : "${LL_TOOL:=wazuh}"
 : "${WAZUH_INSTALL_WORKDIR:=/root}"
 
-readonly WAZUH_INSTALL_VERSION="4.9.2"
-readonly WAZUH_INSTALL_URL="https://packages.wazuh.com/4.9/wazuh-install.sh"
-readonly WAZUH_INSTALL_SHA256="0cf8e370cdfdd8187af16bff2bd1fd09741c02eccc00c9458b6a814c7990decc"
-readonly WAZUH_INSTALL_DECLARED_VERSION="4.9.2"
-readonly WAZUH_INSTALL_SOURCE_REPOSITORY="https://github.com/wazuh/wazuh-packages"
-readonly WAZUH_INSTALL_RELEASE_URL="https://github.com/wazuh/wazuh-packages/releases/tag/v4.9.2"
-readonly WAZUH_INSTALL_CAPTURE_DATE="2026-08-08"
-readonly WAZUH_INSTALL_PROVENANCE_NOTE="Official v4.9.2 release has no assets; CDN script is mutable and pinned by SHA-256."
+resolve_wazuh_ossec_root() {
+  if [[ "${LL_TEST_MODE:-}" == "1" && -n "${LL_TEST_WAZUH_OSSEC_ROOT:-}" ]]; then
+    printf '%s\n' "${LL_TEST_WAZUH_OSSEC_ROOT}"
+  else
+    printf '%s\n' "/var/ossec"
+  fi
+}
+
+WAZUH_OSSEC_ROOT="$(resolve_wazuh_ossec_root)"
+readonly WAZUH_OSSEC_ROOT
+
+readonly WAZUH_INSTALL_VERSION="4.14.11"
+readonly WAZUH_INSTALL_URL="https://packages.wazuh.com/4.14/wazuh-install.sh"
+readonly WAZUH_INSTALL_SHA256="562387455e91b7bad06e7cb6fb21fc1cc3666c7e4dce7500c93c5286785ebf35"
+readonly WAZUH_INSTALL_DECLARED_VERSION="4.14.11"
+readonly WAZUH_INSTALL_SOURCE_REPOSITORY="https://github.com/wazuh/wazuh-installation-assistant"
+readonly WAZUH_INSTALL_RELEASE_URL="https://github.com/wazuh/wazuh-installation-assistant/releases/tag/v4.14.11"
+readonly WAZUH_INSTALL_CAPTURE_DATE="2026-11-28"
+readonly WAZUH_INSTALL_PROVENANCE_NOTE="Official 4.14.11 release dated 2026-11-25; the packages.wazuh.com CDN script is mutable and pinned by SHA-256 captured 2026-11-28."
 readonly WAZUH_INSTALL_WORKDIR
 
 STATE_FILE="${LL_STATE_DIR}/state/${LL_TOOL}.json"
@@ -108,6 +119,22 @@ download_wazuh_installer() {
 trap cleanup_wazuh_tmp EXIT
 trap 'write_failed "deploy.sh aborted on line $LINENO"' ERR
 
+wazuh_installation_exists() {
+  local package status
+
+  for package in wazuh-manager wazuh-indexer wazuh-dashboard; do
+    if status="$(dpkg-query -W -f='${db:Status-Status}' "${package}" 2>/dev/null)"; then
+      case "${status}" in
+        installed|unpacked|half-installed|half-configured|triggers-awaited|triggers-pending|config-files)
+          return 0
+          ;;
+      esac
+    fi
+  done
+
+  [[ -d "${WAZUH_OSSEC_ROOT}" ]]
+}
+
 # Idempotency: if services are already running, refresh state and exit 0
 if systemctl is-active --quiet wazuh-manager 2>/dev/null \
    && systemctl is-active --quiet wazuh-indexer 2>/dev/null \
@@ -133,6 +160,15 @@ if systemctl is-active --quiet wazuh-manager 2>/dev/null \
       services: ["wazuh-manager","wazuh-indexer","wazuh-dashboard"]
     }' > "${STATE_FILE}"
   exit 0
+fi
+
+# Do not run the upstream install workflow over an existing partial or stopped
+# deployment. It is not a supported in-place upgrade path and can disrupt data.
+if wazuh_installation_exists; then
+  reason="existing Wazuh installation or partial package state detected; refusing an in-place upgrade or repair to protect the deployment"
+  log "FAILED: ${reason}"
+  printf '{"component":"wazuh","status":"failed","error":"%s"}\n' "${reason}" > "${STATE_FILE}"
+  exit 1
 fi
 
 # Fresh install

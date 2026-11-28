@@ -19,13 +19,13 @@
     "password_rotate_on_install": true
   },
   "pinned": {
-    "wazuh_installer_version": "4.9.2",
-    "wazuh_installer_url": "https:\/\/packages.wazuh.com\/4.9\/wazuh-install.sh",
-    "wazuh_installer_sha256": "0cf8e370cdfdd8187af16bff2bd1fd09741c02eccc00c9458b6a814c7990decc",
-    "wazuh_installer_declared_version": "4.9.2",
-    "wazuh_installer_source_repository": "https:\/\/github.com\/wazuh\/wazuh-packages",
-    "wazuh_installer_release_url": "https:\/\/github.com\/wazuh\/wazuh-packages\/releases\/tag\/v4.9.2",
-    "wazuh_installer_capture_date": "2026-08-08",
-    "wazuh_installer_provenance_note": "Official v4.9.2 release has no assets; CDN script is mutable and pinned by SHA-256."
+    "wazuh_installer_version": "4.14.11",
+    "wazuh_installer_url": "https:\/\/packages.wazuh.com\/4.14\/wazuh-install.sh",
+    "wazuh_installer_sha256": "562387455e91b7bad06e7cb6fb21fc1cc3666c7e4dce7500c93c5286785ebf35",
+    "wazuh_installer_declared_version": "4.14.11",
+    "wazuh_installer_source_repository": "https:\/\/github.com\/wazuh\/wazuh-installation-assistant",
+    "wazuh_installer_release_url": "https:\/\/github.com\/wazuh\/wazuh-installation-assistant\/releases\/tag\/v4.14.11",
+    "wazuh_installer_capture_date": "2026-11-28",
+    "wazuh_installer_provenance_note": "Official 4.14.11 release dated 2026-11-25; the packages.wazuh.com CDN script is mutable and pinned by SHA-256 captured 2026-11-28."
   }
 }

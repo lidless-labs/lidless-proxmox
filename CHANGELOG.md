@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format loosely follows 
 ## [Unreleased]
 
 ### Changed
+- Bump the Wazuh installer to 4.14.11 with a freshly verified SHA-256 pin; refuse to rerun over an existing partial or stopped installation. No on-host smoke deployment was run.
 - Bump AdGuard Home to v0.107.80 with verified amd64 and arm64 checksums and matching schema version 34.
 
 ### Added

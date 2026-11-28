@@ -60,7 +60,7 @@ LL_SMOKE=1 bash lib/deploy-one.sh adguard   # from a checkout on the host
 | Tool | What it deploys | Ports |
 |---|---|---|
 | `adguard` | AdGuard Home, fully configured (admin, DNS, web, DoH upstream) | 53, 80 |
-| `wazuh` | Wazuh single-node (manager, indexer, dashboard), admin password rotated | 443, 1514, 1515, 55000 |
+| `wazuh` | Wazuh 4.14.11 single-node (manager, indexer, dashboard), admin password rotated | 443, 1514, 1515, 55000 |
 | `scratch` | Throwaway Debian LXC in the smoke band, for testing and ad-hoc commands | - |
 
 More tools (UniFi, LibreNMS, standalone TheHive / Cortex / MISP) land in later phases. Each is three files: see [docs/adding-a-tool.md](docs/adding-a-tool.md).

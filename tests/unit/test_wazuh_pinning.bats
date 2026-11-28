@@ -11,16 +11,19 @@ setup() {
   export LL_PRESET="standard"
   export LL_NON_INTERACTIVE="1"
   export WAZUH_INSTALL_WORKDIR="${BATS_TEST_TMPDIR}/workdir"
+  export LL_TEST_MODE="1"
+  export LL_TEST_WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/host/var/ossec"
   export TMPDIR="${BATS_TEST_TMPDIR}/tmp"
   export MOCK_WAZUH_INSTALLER="${BATS_TEST_TMPDIR}/mock-wazuh-install.sh"
   export MOCK_WAZUH_INSTALL_LOG="${BATS_TEST_TMPDIR}/wazuh-install-runs.log"
   export MOCK_WAZUH_INSTALLED="${BATS_TEST_TMPDIR}/wazuh-installed"
+  export MOCK_WAZUH_PACKAGE_STATUS="absent"
 
   mkdir -p "${TEST_BIN}" "${LL_STATE_DIR}/state" "${WAZUH_INSTALL_WORKDIR}" "${TMPDIR}"
 
   cat > "${MOCK_WAZUH_INSTALLER}" <<'EOF'
 #!/usr/bin/env bash
-readonly wazuh_version=4.9.2
+readonly wazuh_version=4.14.11
 printf '%s\n' "$*" >> "${MOCK_WAZUH_INSTALL_LOG}"
 touch "${MOCK_WAZUH_INSTALLED}"
 EOF
@@ -79,6 +82,16 @@ fi
 exit 0
 EOF
   chmod +x "${TEST_BIN}/systemctl"
+
+  cat > "${TEST_BIN}/dpkg-query" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${MOCK_WAZUH_PACKAGE_STATUS}" != "absent" ]]; then
+  printf '%s\n' "${MOCK_WAZUH_PACKAGE_STATUS}"
+  exit 0
+fi
+exit 1
+EOF
+  chmod +x "${TEST_BIN}/dpkg-query"
 }
 
 copy_install_script() {
@@ -91,17 +104,21 @@ copy_install_script() {
 }
 
 run_wazuh_install() {
+  local test_path="${WAZUH_TEST_PATH:-${TEST_BIN}:${PATH}}"
   run env \
-    PATH="${TEST_BIN}:${PATH}" \
+    PATH="${test_path}" \
     LL_STATE_DIR="${LL_STATE_DIR}" \
     LL_TOOL="${LL_TOOL}" \
     LL_PRESET="${LL_PRESET}" \
     LL_NON_INTERACTIVE="${LL_NON_INTERACTIVE}" \
     WAZUH_INSTALL_WORKDIR="${WAZUH_INSTALL_WORKDIR}" \
+    LL_TEST_MODE="${LL_TEST_MODE}" \
+    LL_TEST_WAZUH_OSSEC_ROOT="${LL_TEST_WAZUH_OSSEC_ROOT}" \
     TMPDIR="${TMPDIR}" \
     MOCK_WAZUH_INSTALLER="${MOCK_WAZUH_INSTALLER}" \
     MOCK_WAZUH_INSTALL_LOG="${MOCK_WAZUH_INSTALL_LOG}" \
     MOCK_WAZUH_INSTALLED="${MOCK_WAZUH_INSTALLED}" \
+    MOCK_WAZUH_PACKAGE_STATUS="${MOCK_WAZUH_PACKAGE_STATUS}" \
     bash "${SCRIPT_UNDER_TEST}"
 }
 
@@ -133,19 +150,30 @@ run_wazuh_install() {
   [[ "${manifest_capture_date}" == "${script_capture_date}" ]]
   [[ "${manifest_provenance_note}" == "${script_provenance_note}" ]]
   [[ "${manifest_sha}" =~ ^[0-9a-f]{64}$ ]]
-  [[ "${manifest_declared_version}" == "4.9.2" ]]
-  [[ "${manifest_release_url}" == "https://github.com/wazuh/wazuh-packages/releases/tag/v4.9.2" ]]
-  [[ "${manifest_source_repository}" == "https://github.com/wazuh/wazuh-packages" ]]
-  [[ "${manifest_capture_date}" == "2026-08-08" ]]
-  [[ "${manifest_provenance_note}" == *"release has no assets"* ]]
+  [[ "${manifest_declared_version}" == "4.14.11" ]]
+  [[ "${manifest_release_url}" == "https://github.com/wazuh/wazuh-installation-assistant/releases/tag/v4.14.11" ]]
+  [[ "${manifest_source_repository}" == "https://github.com/wazuh/wazuh-installation-assistant" ]]
+  [[ "${manifest_capture_date}" == "2026-11-28" ]]
+  [[ "${manifest_provenance_note}" == *"2026-11-25"* ]]
   [[ "${manifest_provenance_note}" == *"SHA-256"* ]]
+}
+
+@test "Wazuh root override is ignored outside test mode" {
+  local install_script="${REPO_ROOT}/tools/wazuh/install.sh"
+  run env -u LL_TEST_MODE \
+    WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/untrusted-existing-root" \
+    LL_TEST_WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/test-existing-root" \
+    bash -c 'source <(sed -n "/^resolve_wazuh_ossec_root()/,/^}/p" "$1"); resolve_wazuh_ossec_root' \
+    bash "${install_script}"
+  assert_success
+  assert_output "/var/ossec"
 }
 
 @test "Wazuh install runs the downloaded installer only after checksum match" {
   copy_install_script
   run_wazuh_install
   assert_success
-  assert_output --partial "Verified Wazuh installer 4.9.2"
+  assert_output --partial "Verified Wazuh installer 4.14.11"
   assert_output --partial "Wazuh deployment complete: https://192.0.2.10"
 
   run wc -l "${MOCK_WAZUH_INSTALL_LOG}"
@@ -153,6 +181,90 @@ run_wazuh_install() {
   run test -e "${LL_STATE_DIR}/state/wazuh.json"
   assert_success
   run test -z "$(find "${TMPDIR}" -mindepth 1 -maxdepth 1 -print -quit)"
+  assert_success
+}
+
+@test "Wazuh rerun refuses a stopped existing installation and records failed state" {
+  export MOCK_WAZUH_PACKAGE_STATUS="installed"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh detects an existing install under the configured fake root" {
+  mkdir -p "${LL_TEST_WAZUH_OSSEC_ROOT}"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh rerun leaves an already running older deployment untouched" {
+  export MOCK_WAZUH_PACKAGE_STATUS="installed"
+  touch "${MOCK_WAZUH_INSTALLED}"
+  copy_install_script
+  run_wazuh_install
+  assert_success
+  assert_output --partial "Wazuh already installed and running, refreshing state"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "deployed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh rerun refuses an unpacked package state" {
+  export MOCK_WAZUH_PACKAGE_STATUS="unpacked"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh rerun refuses a half-configured package state" {
+  export MOCK_WAZUH_PACKAGE_STATUS="half-configured"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
+  assert_success
+}
+
+@test "Wazuh package refusal prints reason and writes failed state without jq" {
+  local minimal_bin="${BATS_TEST_TMPDIR}/minimal-bin"
+  export MOCK_WAZUH_PACKAGE_STATUS="half-installed"
+  mkdir -p "${minimal_bin}"
+  ln -s "$(command -v bash)" "${minimal_bin}/bash"
+  ln -s "$(command -v mkdir)" "${minimal_bin}/mkdir"
+  export WAZUH_TEST_PATH="${TEST_BIN}:${minimal_bin}"
+  copy_install_script
+  run_wazuh_install
+  assert_failure
+  assert_output --partial "existing Wazuh installation or partial package state detected"
+  run jq -r '.status' "${LL_STATE_DIR}/state/wazuh.json"
+  assert_success
+  assert_output "failed"
+  run test ! -e "${MOCK_WAZUH_INSTALL_LOG}"
   assert_success
 }
 
