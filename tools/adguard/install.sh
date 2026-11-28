@@ -12,10 +12,18 @@ set -euo pipefail
 : "${LL_SECRETS_DIR:=${LL_STATE_DIR}/secrets}"
 : "${LL_TOOL:=adguard}"
 
-VER="v0.107.52"                         # pinned; keep in sync with manifest.jsonc
+VER="v0.107.80"                         # pinned; keep in sync with manifest.jsonc
+readonly SHA256_AMD64="28593bc761d71469abdbc6f39ca42cbed763ec92b63082c729177b037ed51d18"
+readonly SHA256_ARM64="d5e17d0d724418ddef8b7723ed8ade7eef4e621ec5b0e43a341859cca71a3d8f"
 INSTALL_DIR="/opt/AdGuardHome"
 BIN="${INSTALL_DIR}/AdGuardHome"
 CFG="${INSTALL_DIR}/AdGuardHome.yaml"
+tmp=""
+
+cleanup_tmp() {
+  [[ -z "${tmp}" ]] || rm -rf -- "${tmp}"
+}
+trap cleanup_tmp EXIT
 
 # --- minimal self-contained helpers (mirror lib/*.sh, no dependency on them) ---
 state_file() { printf '%s/state/%s.json\n' "${LL_STATE_DIR}" "${LL_TOOL}"; }
@@ -47,14 +55,29 @@ if [[ ! -x "${BIN}" ]]; then
   echo "[adguard] downloading AdGuard Home ${VER}"
   arch="$(dpkg --print-architecture)"
   case "${arch}" in
-    amd64) aghpkg="AdGuardHome_linux_amd64.tar.gz" ;;
-    arm64) aghpkg="AdGuardHome_linux_arm64.tar.gz" ;;
+    amd64)
+      aghpkg="AdGuardHome_linux_amd64.tar.gz"
+      expected_sha="${SHA256_AMD64}"
+      ;;
+    arm64)
+      aghpkg="AdGuardHome_linux_arm64.tar.gz"
+      expected_sha="${SHA256_ARM64}"
+      ;;
     *) echo "[adguard] unsupported arch: ${arch}" >&2; exit 1 ;;
   esac
+  if [[ ! "${expected_sha}" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "[adguard] invalid SHA-256 pin for ${arch}" >&2
+    exit 1
+  fi
   tmp="$(mktemp -d)"
   curl -fsSL "https://github.com/AdguardTeam/AdGuardHome/releases/download/${VER}/${aghpkg}" -o "${tmp}/agh.tar.gz"
+  if ! printf '%s  %s\n' "${expected_sha}" "${tmp}/agh.tar.gz" | sha256sum -c >/dev/null; then
+    echo "[adguard] checksum mismatch for ${aghpkg}; refusing to extract" >&2
+    exit 1
+  fi
   tar -xzf "${tmp}/agh.tar.gz" -C /opt   # extracts to /opt/AdGuardHome/
-  rm -rf "${tmp}"
+  cleanup_tmp
+  tmp=""
 fi
 
 # 2. First-run config. Written directly so the interactive :3000 wizard is
@@ -87,7 +110,8 @@ dns:
 filtering:
   protection_enabled: true
   filtering_enabled: true
-schema_version: 27
+# Matches AdGuard Home v0.107.80 (internal/configmigrate/configmigrate.go).
+schema_version: 34
 YAML
 chmod 600 "${CFG}"
 

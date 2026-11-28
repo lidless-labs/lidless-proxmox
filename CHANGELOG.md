@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format loosely follows 
 
 ## [Unreleased]
 
+### Changed
+- Bump AdGuard Home to v0.107.80 with verified amd64 and arm64 checksums and matching schema version 34.
+
 ### Added
 - Repo foundation: vendored + rebranded Proxmox engine (`lib/*.sh`, synced from soc-stack), single-tool orchestrator `lib/deploy-one.sh`.
 - Pinned, checksum-verified install path: `bootstrap.sh` + release workflow (tarball + `.sha256`).
