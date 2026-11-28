@@ -11,7 +11,8 @@ setup() {
   export LL_PRESET="standard"
   export LL_NON_INTERACTIVE="1"
   export WAZUH_INSTALL_WORKDIR="${BATS_TEST_TMPDIR}/workdir"
-  export WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/host/var/ossec"
+  export LL_TEST_MODE="1"
+  export LL_TEST_WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/host/var/ossec"
   export TMPDIR="${BATS_TEST_TMPDIR}/tmp"
   export MOCK_WAZUH_INSTALLER="${BATS_TEST_TMPDIR}/mock-wazuh-install.sh"
   export MOCK_WAZUH_INSTALL_LOG="${BATS_TEST_TMPDIR}/wazuh-install-runs.log"
@@ -110,7 +111,8 @@ run_wazuh_install() {
     LL_PRESET="${LL_PRESET}" \
     LL_NON_INTERACTIVE="${LL_NON_INTERACTIVE}" \
     WAZUH_INSTALL_WORKDIR="${WAZUH_INSTALL_WORKDIR}" \
-    WAZUH_OSSEC_ROOT="${WAZUH_OSSEC_ROOT}" \
+    LL_TEST_MODE="${LL_TEST_MODE}" \
+    LL_TEST_WAZUH_OSSEC_ROOT="${LL_TEST_WAZUH_OSSEC_ROOT}" \
     TMPDIR="${TMPDIR}" \
     MOCK_WAZUH_INSTALLER="${MOCK_WAZUH_INSTALLER}" \
     MOCK_WAZUH_INSTALL_LOG="${MOCK_WAZUH_INSTALL_LOG}" \
@@ -155,6 +157,17 @@ run_wazuh_install() {
   [[ "${manifest_provenance_note}" == *"SHA-256"* ]]
 }
 
+@test "Wazuh root override is ignored outside test mode" {
+  local install_script="${REPO_ROOT}/tools/wazuh/install.sh"
+  run env -u LL_TEST_MODE \
+    WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/untrusted-existing-root" \
+    LL_TEST_WAZUH_OSSEC_ROOT="${BATS_TEST_TMPDIR}/test-existing-root" \
+    bash -c 'source <(sed -n "/^resolve_wazuh_ossec_root()/,/^}/p" "$1"); resolve_wazuh_ossec_root' \
+    bash "${install_script}"
+  assert_success
+  assert_output "/var/ossec"
+}
+
 @test "Wazuh install runs the downloaded installer only after checksum match" {
   copy_install_script
   run_wazuh_install
@@ -184,7 +197,7 @@ run_wazuh_install() {
 }
 
 @test "Wazuh detects an existing install under the configured fake root" {
-  mkdir -p "${WAZUH_OSSEC_ROOT}"
+  mkdir -p "${LL_TEST_WAZUH_OSSEC_ROOT}"
   copy_install_script
   run_wazuh_install
   assert_failure

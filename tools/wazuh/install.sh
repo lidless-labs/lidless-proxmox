@@ -17,7 +17,17 @@ set -euo pipefail
 : "${LL_STATE_DIR:?LL_STATE_DIR must be set}"
 : "${LL_TOOL:=wazuh}"
 : "${WAZUH_INSTALL_WORKDIR:=/root}"
-: "${WAZUH_OSSEC_ROOT:=/var/ossec}"
+
+resolve_wazuh_ossec_root() {
+  if [[ "${LL_TEST_MODE:-}" == "1" && -n "${LL_TEST_WAZUH_OSSEC_ROOT:-}" ]]; then
+    printf '%s\n' "${LL_TEST_WAZUH_OSSEC_ROOT}"
+  else
+    printf '%s\n' "/var/ossec"
+  fi
+}
+
+WAZUH_OSSEC_ROOT="$(resolve_wazuh_ossec_root)"
+readonly WAZUH_OSSEC_ROOT
 
 readonly WAZUH_INSTALL_VERSION="4.14.11"
 readonly WAZUH_INSTALL_URL="https://packages.wazuh.com/4.14/wazuh-install.sh"
