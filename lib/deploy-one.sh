@@ -19,7 +19,7 @@
 #   LL_SMOKE          1 => allocate in the 9000-9099 reaper band, hostname
 #                     prefix ll-smoke- (matches proxmox_cleanup_smoke_resources)
 #   LL_HOSTNAME       override the container hostname
-#   LL_JSON_OUT       result JSON path (default: /root/lidless-<tool>.json)
+#   LL_JSON_OUT       result JSON path (default: /root/lidless-<tool>.json)  # content-guard: allow infrastructure/root-path
 #   LL_FORCE          1 => redeploy even if state says deployed
 #   LL_DRY_RUN        1 => plan only, create nothing
 #   LL_INCLUDE_SECRETS_JSON  1 => raw creds in result JSON (default: redacted)
