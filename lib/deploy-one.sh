@@ -27,7 +27,7 @@ set -euo pipefail
 
 LL_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LL_REPO_ROOT="$(cd "${LL_LIB_DIR}/.." && pwd)"
-LL_TOOLS_DIR="${LL_REPO_ROOT}/tools"
+: "${LL_TOOLS_DIR:=${LL_REPO_ROOT}/tools}"
 
 : "${LL_PRESET:=standard}"
 : "${LL_BRIDGE:=vmbr0}"
@@ -69,6 +69,23 @@ read_manifest() {
   sed 's://.*$::g' "${m}" | jq -r "${filter}"
 }
 
+# require_tool_files <tool>
+# Reject tools that cannot complete the install and verification flow.
+require_tool_files() {
+  local tool="$1"
+  local file
+  for file in manifest.jsonc install.sh verify.sh; do
+    if [[ ! -f "${LL_TOOLS_DIR}/${tool}/${file}" ]]; then
+      local hint=""
+      if [[ "${tool}" == "scratch" ]]; then
+        hint="; use tools/scratch/scratch.sh for scratch containers"
+      fi
+      msg_error "tool '${tool}' is missing required ${file}${hint}"
+      return 2
+    fi
+  done
+}
+
 # resolve_template <pattern>
 # Prints an installed template volid matching <pattern>, downloading it first
 # if absent. Empty output on failure.
@@ -92,6 +109,7 @@ resolve_template() {
 deploy_one() {
   local tool="$1"
   [[ -d "${LL_TOOLS_DIR}/${tool}" ]] || { msg_error "unknown tool: ${tool}"; return 2; }
+  require_tool_files "${tool}" || return 2
 
   local display
   display="$(read_manifest "${tool}" '.display_name // .name')" || return 2

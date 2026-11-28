@@ -66,6 +66,7 @@ LL_SMOKE=1 bash lib/deploy-one.sh adguard   # from a checkout on the host
 More tools (UniFi, LibreNMS, standalone TheHive / Cortex / MISP) land in later phases. Each is three files: see [docs/adding-a-tool.md](docs/adding-a-tool.md).
 
 `scratch` is host-side (not a curl one-liner). Spin a throwaway container to poke at:
+It is not deployable through `bootstrap.sh`.
 
 ```bash
 bash tools/scratch/scratch.sh --label probe --run 'uname -a'   # keeps the CT; reaper GCs later

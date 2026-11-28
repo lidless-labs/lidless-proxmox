@@ -49,3 +49,43 @@ run_deploy() {
   run_deploy 'deploy_one totally-not-a-tool'
   assert_failure
 }
+
+@test "deploy_one rejects scratch before pct calls, including dry-run" {
+  export MOCK_PCT_CALLS_LOG="${BATS_TEST_TMPDIR}/pct-scratch.log"
+  : > "${MOCK_PCT_CALLS_LOG}"
+  run env LL_TEST_MODE=1 LL_DRY_RUN=0 \
+    LL_STATE_DIR="${LL_STATE_DIR}" LL_SECRETS_DIR="${LL_SECRETS_DIR}" LL_LOG_FILE="${LL_LOG_FILE}" \
+    MOCK_PCT_CALLS_LOG="${MOCK_PCT_CALLS_LOG}" \
+    PATH="${REPO_ROOT}/tests/unit/fixtures/bin:${PATH}" \
+    bash -c "source '${REPO_ROOT}/lib/deploy-one.sh'; deploy_one scratch"
+  assert_failure 2
+  assert_output --partial "install.sh"
+  assert_output --partial "tools/scratch/scratch.sh"
+  run grep -E 'pct (create|start|push)' "${MOCK_PCT_CALLS_LOG}"
+  assert_failure
+
+  run env LL_TEST_MODE=1 LL_DRY_RUN=1 \
+    LL_STATE_DIR="${LL_STATE_DIR}" LL_SECRETS_DIR="${LL_SECRETS_DIR}" LL_LOG_FILE="${LL_LOG_FILE}" \
+    MOCK_PCT_CALLS_LOG="${MOCK_PCT_CALLS_LOG}" \
+    PATH="${REPO_ROOT}/tests/unit/fixtures/bin:${PATH}" \
+    bash -c "source '${REPO_ROOT}/lib/deploy-one.sh'; deploy_one scratch"
+  assert_failure 2
+  assert_output --partial "install.sh"
+}
+
+@test "require_tool_files rejects a fixture tool missing verify.sh" {
+  local fixture_tools="${BATS_TEST_TMPDIR}/tools"
+  mkdir -p "${fixture_tools}/incomplete"
+  touch "${fixture_tools}/incomplete/manifest.jsonc" "${fixture_tools}/incomplete/install.sh"
+  run env LL_TEST_MODE=1 LL_TOOLS_DIR="${fixture_tools}" \
+    LL_STATE_DIR="${LL_STATE_DIR}" LL_SECRETS_DIR="${LL_SECRETS_DIR}" LL_LOG_FILE="${LL_LOG_FILE}" \
+    PATH="${REPO_ROOT}/tests/unit/fixtures/bin:${PATH}" \
+    bash -c "source '${REPO_ROOT}/lib/deploy-one.sh'; deploy_one incomplete"
+  assert_failure 2
+  assert_output --partial "verify.sh"
+}
+
+@test "require_tool_files accepts adguard" {
+  run_deploy 'require_tool_files adguard'
+  assert_success
+}
