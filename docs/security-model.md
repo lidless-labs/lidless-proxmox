@@ -11,7 +11,7 @@
 ## What the installer does
 
 - **Generated credentials, never defaults.** Each tool's `install.sh` generates admin passwords and writes them to `/var/lib/lidless/secrets/<tool>-*.txt` (dir `0700`, files `0600`, written under `umask 0077`) before first use.
-- **Redacted result JSON by default.** `/root/lidless-<tool>.json` replaces passwords/tokens with `REDACTED` and lists secret file paths. `LL_INCLUDE_SECRETS_JSON=1` opts into raw values for automation. <!-- content-guard: allow infrastructure/root-path -->
+- **Redacted result JSON by default.** `/root/lidless-<tool>.json` replaces passwords/tokens with `REDACTED` and lists secret file paths. `LL_INCLUDE_SECRETS_JSON=1` opts into raw values for automation. The result JSON then holds plaintext credentials and should be handled like a secret. <!-- content-guard: allow infrastructure/root-path -->
 - **Pinned + checksum-verified install path.** See [pinning.md](pinning.md). The engine is not curled live from a branch.
 - **Verify-gated.** A tool is only marked deployed after its `verify.sh` proves the real service answers.
 
