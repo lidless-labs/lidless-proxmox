@@ -27,7 +27,10 @@ set -euo pipefail
 
 LL_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LL_REPO_ROOT="$(cd "${LL_LIB_DIR}/.." && pwd)"
-: "${LL_TOOLS_DIR:=${LL_REPO_ROOT}/tools}"
+LL_TOOLS_DIR="${LL_REPO_ROOT}/tools"
+if [[ "${LL_TEST_MODE:-}" == "1" && -n "${LL_TEST_TOOLS_DIR:-}" ]]; then
+  LL_TOOLS_DIR="${LL_TEST_TOOLS_DIR}"
+fi
 
 : "${LL_PRESET:=standard}"
 : "${LL_BRIDGE:=vmbr0}"
@@ -69,16 +72,26 @@ read_manifest() {
   sed 's://.*$::g' "${m}" | jq -r "${filter}"
 }
 
+# validate_tool_name <tool>
+validate_tool_name() {
+  local tool="$1"
+  if [[ ! "${tool}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    msg_error "invalid tool name: ${tool}"
+    return 2
+  fi
+}
+
 # require_tool_files <tool>
 # Reject tools that cannot complete the install and verification flow.
 require_tool_files() {
   local tool="$1"
+  validate_tool_name "${tool}" || return 2
   local file
   for file in manifest.jsonc install.sh verify.sh; do
     if [[ ! -f "${LL_TOOLS_DIR}/${tool}/${file}" ]]; then
       local hint=""
       if [[ "${tool}" == "scratch" ]]; then
-        hint="; use tools/scratch/scratch.sh for scratch containers"
+        hint="; from a checkout, run bash tools/scratch/scratch.sh"
       fi
       msg_error "tool '${tool}' is missing required ${file}${hint}"
       return 2
@@ -108,6 +121,7 @@ resolve_template() {
 
 deploy_one() {
   local tool="$1"
+  validate_tool_name "${tool}" || return 2
   [[ -d "${LL_TOOLS_DIR}/${tool}" ]] || { msg_error "unknown tool: ${tool}"; return 2; }
   require_tool_files "${tool}" || return 2
 
