@@ -15,7 +15,7 @@ script_sources_repo_lib() {
   local script="$1"
   local normalized
   normalized="$(sed ':join; /\\$/ { N; s/\\\n//; b join; }' "${script}" | sed '/^[[:space:]]*#/d')"
-  grep -Eq '(^|[[:space:];|&])([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*(builtin[[:space:]]+)?(source|\.)[[:space:]]+[^;|&]*(lib/|\$\{?[A-Za-z_][A-Za-z0-9_]*LIB[A-Za-z0-9_]*\}?)' <<<"${normalized}"
+  grep -Eq '^([^#]*[[:space:];|&])?([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*(builtin[[:space:]]+)?(source|\.)[[:space:]]+[^;|&]*(lib/|\$\{?[A-Za-z_][A-Za-z0-9_]*LIB[A-Za-z0-9_]*\}?)' <<<"${normalized}"
 }
 
 @test "lib source detection catches direct, variable, builtin, env-prefixed, and continued sources" {
@@ -130,7 +130,7 @@ EOF
       [[ -n "${pin_key}" ]] || continue
       pin_value="${pin_value#v}"
       escaped_pin="$(escape_ere "${pin_value}")"
-      pin_pattern="(^|[[:space:]])[A-Za-z_][A-Za-z0-9_]*=[\"']?v?${escaped_pin}[\"']?([[:space:]]|$|#)"
+      pin_pattern="^([^#]*[[:space:];|&])?[A-Za-z_][A-Za-z0-9_]*=[\"']?v?${escaped_pin}[\"']?([[:space:];|&]|$|#)"
       if ! normalized_script="$(sed ':join; /\\$/ { N; s/\\\n//; b join; }' "${install_script}" | sed '/^[[:space:]]*#/d')" \
         || ! grep -Eq "${pin_pattern}" <<<"${normalized_script}"; then
         contract_failure "${tool}" ".pinned.${pin_key}" "value '${pin_value}' does not appear in install.sh"
