@@ -76,7 +76,7 @@ bash tools/scratch/scratch.sh --reap --run 'apt-get -v'        # destroys it whe
 
 ## Configuration
 
-The installer reads these optional environment variables:
+The installer, `bootstrap.sh` and the smoke reaper read these optional environment variables.
 
 ### Common
 
@@ -89,7 +89,7 @@ The installer reads these optional environment variables:
 | `LL_SMOKE` | `0` | `1` allocates in the 9000-9099 reaper band, hostname `ll-smoke-<tool>` |
 | `LL_FORCE` | `0` | Redeploy even if state says the tool is already deployed |
 | `LL_DRY_RUN` | `0` | Plan only, create nothing |
-| `LL_IP_MODE` | `dhcp` | Network address mode. The current deploy path uses DHCP. |
+| `LL_IP_MODE` | `dhcp` | Reserved. The deploy path always uses DHCP today. |
 
 ### Paths and state
 
@@ -98,21 +98,21 @@ The installer reads these optional environment variables:
 | `LL_STATE_DIR` | `/var/lib/lidless` | Host-side root for deployment state and pulled-back secret files |
 | `LL_SECRETS_DIR` | `${LL_STATE_DIR}/secrets` | Host-side directory for pulled-back generated credentials |
 | `LL_LOG_FILE` | `/var/log/lidless-install.log` | Installer log file |
-| `LL_JSON_OUT` | `/root/lidless-<tool>.json` | Path for the result JSON | <!-- content-guard: allow infrastructure/root-path -->
+| `LL_JSON_OUT` | `/root/lidless-<tool>.json` | Path for the result JSON. Its parent directory is created if missing and set to mode `0700`. | <!-- content-guard: allow infrastructure/root-path -->
 
 ### Advanced
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LL_VMID_START` | `200` (`9000` when `LL_SMOKE=1`) | First container ID to try |
+| `LL_VMID_START` | `200` (`9000` when `LL_SMOKE=1`) | First container ID to try. Starting inside the reaper band without `LL_SMOKE=1` makes the container eligible for deletion after `LL_REAPER_MAX_AGE_MIN`. |
 | `LL_HOSTNAME` | `ll-<tool>` (`ll-smoke-<tool>` when `LL_SMOKE=1`) | Override the container hostname |
 | `LL_INCLUDE_SECRETS_JSON` | `0` | Set to `1` to include raw credentials in the result JSON. The result JSON then holds plaintext credentials and should be handled like a secret. |
-| `LL_VERSION` | `v0.1.0` | Release version fetched by `bootstrap.sh` |
+| `LL_VERSION` | `v0.1.0` | Release version fetched by `bootstrap.sh` and written as `lidless_version` in result JSON. Direct result generation falls back to `dev` if unset. |
 | `LL_REPO` | `lidless-labs/lidless-proxmox` | GitHub repository used by `bootstrap.sh` to fetch the release |
 | `LL_REAPER_LOG` | `/var/log/lidless-smoke-reaper.log` | Smoke reaper log file |
 | `LL_REAPER_MAX_AGE_MIN` | `90` | Maximum age in minutes before a smoke container is reaped |
-| `LL_REAPER_BAND_LO` | `9000` | First VMID in the smoke reaper band |
-| `LL_REAPER_BAND_HI` | `9099` | Last VMID in the smoke reaper band |
+| `LL_REAPER_BAND_LO` | `9000` | First VMID in the smoke reaper band. The reaper destroys containers in this band after `LL_REAPER_MAX_AGE_MIN`; keep the band above production VMIDs. |
+| `LL_REAPER_BAND_HI` | `9099` | Last VMID in the smoke reaper band. The reaper destroys containers in this band after `LL_REAPER_MAX_AGE_MIN`; keep the band above production VMIDs. |
 | `LL_REAPER_CONF_DIR` | `/etc/pve/lxc` | Directory containing container config files used to determine age |
 
 ## Why not community-scripts/ProxmoxVE?
