@@ -7,15 +7,62 @@ contract_failure() {
   return 1
 }
 
+escape_ere() {
+  printf '%s\n' "$1" | sed 's/[][(){}.^$*+?|\\]/\\&/g'
+}
+
+script_sources_repo_lib() {
+  local script="$1"
+  local normalized
+  normalized="$(sed ':join; /\\$/ { N; s/\\\n//; b join; }' "${script}" | sed '/^[[:space:]]*#/d')"
+  grep -Eq '(^|[[:space:];|&])([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*(builtin[[:space:]]+)?(source|\.)[[:space:]]+[^;|&]*(lib/|\$\{?[A-Za-z_][A-Za-z0-9_]*LIB[A-Za-z0-9_]*\}?)' <<<"${normalized}"
+}
+
+@test "lib source detection catches direct, variable, builtin, env-prefixed, and continued sources" {
+  local fixture_dir="${BATS_TEST_TMPDIR}/source-fixtures"
+  mkdir -p "${fixture_dir}"
+
+  cat >"${fixture_dir}/direct.sh" <<'EOF'
+source "${REPO_ROOT}/lib/helper.sh"
+EOF
+  cat >"${fixture_dir}/lib-variable.sh" <<'EOF'
+source "${LL_LIB_DIR}/x.sh"
+EOF
+  cat >"${fixture_dir}/builtin.sh" <<'EOF'
+builtin source "${LL_LIB_DIR}/helper.sh"
+EOF
+  cat >"${fixture_dir}/dot.sh" <<'EOF'
+. "${LL_LIB_DIR}/x.sh"
+EOF
+  cat >"${fixture_dir}/env-prefixed.sh" <<'EOF'
+LL_LIB_DIR=/repo/lib source "${LL_LIB_DIR}/helper.sh"
+EOF
+  cat >"${fixture_dir}/continued.sh" <<'EOF'
+source \
+  "${LL_LIB_DIR}/helper.sh"
+EOF
+
+  for fixture in "${fixture_dir}"/*.sh; do
+    if ! script_sources_repo_lib "${fixture}"; then
+      contract_failure "source-fixture" "${fixture##*/}" "lib source was not detected"
+      return 1
+    fi
+  done
+}
+
 @test "every tool manifest and its scripts satisfy the tool contract" {
   local tools_dir="${REPO_ROOT}/tools"
-  local manifest tool manifest_json install_script verify_script pin_key pin_value
+  local manifest tool manifest_json install_script verify_script pin_key pin_value escaped_pin pin_pattern normalized_script
   local preset key
   local -a manifests tool_dirs
 
   shopt -s nullglob
   manifests=("${tools_dir}"/*/manifest.jsonc)
   tool_dirs=("${tools_dir}"/*/)
+  (( ${#manifests[@]} > 0 )) || {
+    contract_failure "tools" "manifest.jsonc" "no tool manifests found"
+    return 1
+  }
 
   # scratch is an intentional manifest-only example, not an installable tool.
   local -a no_install_allowlist=(scratch)
@@ -82,14 +129,17 @@ contract_failure() {
     while IFS=$'\t' read -r pin_key pin_value; do
       [[ -n "${pin_key}" ]] || continue
       pin_value="${pin_value#v}"
-      if ! grep -Fq -- "${pin_value}" "${install_script}"; then
+      escaped_pin="$(escape_ere "${pin_value}")"
+      pin_pattern="(^|[[:space:]])[A-Za-z_][A-Za-z0-9_]*=[\"']?v?${escaped_pin}[\"']?([[:space:]]|$|#)"
+      if ! normalized_script="$(sed ':join; /\\$/ { N; s/\\\n//; b join; }' "${install_script}" | sed '/^[[:space:]]*#/d')" \
+        || ! grep -Eq "${pin_pattern}" <<<"${normalized_script}"; then
         contract_failure "${tool}" ".pinned.${pin_key}" "value '${pin_value}' does not appear in install.sh"
         return 1
       fi
     done < <(jq -r '(.pinned // {}) | to_entries[] | select(.key | test("_version$")) | [.key, (.value | tostring)] | @tsv' <<<"${manifest_json}")
 
     for key in install.sh verify.sh; do
-      if grep -nE '^[[:space:]]*(source|\.)[[:space:]]+[^#]*lib/' "${tools_dir}/${tool}/${key}"; then
+      if script_sources_repo_lib "${tools_dir}/${tool}/${key}"; then
         contract_failure "${tool}" "${key}" "must not source files from lib/"
         return 1
       fi

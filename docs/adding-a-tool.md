@@ -13,7 +13,7 @@ This is soc-stack's six-file component contract collapsed for standalone single-
 
 ## manifest.jsonc
 
-JSONC (JSON with `//` comments). CI strips comments and validates `.name`, `.presets`, and `.presets.standard.ram_mb`.
+JSONC (JSON with `//` comments). CI strips comments and checks `.name`, `.presets`, `.ports`, and positive integer `ram_mb`, `disk_gb`, and `cores` values in both the `minimal` and `standard` presets. Escape every `/` in manifest string values as `\/`; otherwise the `//` comment stripper can truncate URLs and paths.
 
 ```jsonc
 {
