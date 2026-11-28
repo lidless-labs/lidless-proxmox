@@ -100,7 +100,7 @@ run_deploy() {
 }
 
 @test "an exported LL_TOOLS_DIR is ignored outside test mode" {
-  run env LL_TOOLS_DIR="${BATS_TEST_TMPDIR}/untrusted-tools" \
+  run env -u LL_TEST_MODE -u LL_TEST_TOOLS_DIR LL_TOOLS_DIR="${BATS_TEST_TMPDIR}/untrusted-tools" \
     bash -c "source '${REPO_ROOT}/lib/deploy-one.sh'; [[ \"\${LL_TOOLS_DIR}\" == \"\${LL_REPO_ROOT}/tools\" ]]"
   assert_success
 }
@@ -126,4 +126,17 @@ run_deploy() {
     bash -c "source '${REPO_ROOT}/lib/deploy-one.sh'; deploy_one partial"
   assert_failure 2
   assert_output --partial "install.sh"
+}
+
+@test "a directly executed deploy-one refuses to run in test mode" {
+  run env LL_TEST_MODE=1 LL_TEST_TOOLS_DIR="${BATS_TEST_TMPDIR}/tools" bash "${REPO_ROOT}/lib/deploy-one.sh" adguard
+  assert_failure 2
+  assert_output --partial "LL_TEST_MODE is set"
+}
+
+@test "main rejects an invalid tool name before any host checks" {
+  run bash -c "source '${REPO_ROOT}/lib/deploy-one.sh'; check_root() { echo CHECKED; }; main ../escape"
+  assert_failure 2
+  refute_output --partial "CHECKED"
+  assert_output --partial "invalid tool name"
 }

@@ -28,7 +28,8 @@ set -euo pipefail
 LL_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LL_REPO_ROOT="$(cd "${LL_LIB_DIR}/.." && pwd)"
 LL_TOOLS_DIR="${LL_REPO_ROOT}/tools"
-if [[ "${LL_TEST_MODE:-}" == "1" && -n "${LL_TEST_TOOLS_DIR:-}" ]]; then
+# The test seam applies only when this file is sourced by the unit tests.
+if [[ "${BASH_SOURCE[0]}" != "${0}" && "${LL_TEST_MODE:-}" == "1" && -n "${LL_TEST_TOOLS_DIR:-}" ]]; then
   LL_TOOLS_DIR="${LL_TEST_TOOLS_DIR}"
 fi
 
@@ -67,6 +68,7 @@ source "${LL_LIB_DIR}/lxc.sh"
 read_manifest() {
   local tool="$1"
   local filter="$2"
+  validate_tool_name "${tool}" || return 2
   local m="${LL_TOOLS_DIR}/${tool}/manifest.jsonc"
   [[ -f "${m}" ]] || { msg_error "no manifest for tool: ${tool}"; return 1; }
   sed 's://.*$::g' "${m}" | jq -r "${filter}"
@@ -272,6 +274,7 @@ deploy_one() {
 
 main() {
   local tool="${1:?usage: deploy-one.sh <tool>}"
+  validate_tool_name "${tool}" || return 2
 
   check_root            || return 1
   check_proxmox_version || return 1
@@ -281,6 +284,10 @@ main() {
   deploy_one "${tool}"
 }
 
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]] && [[ -z "${LL_TEST_MODE:-}" ]]; then
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  if [[ -n "${LL_TEST_MODE:-}" ]]; then
+    echo "deploy-one: LL_TEST_MODE is set; refusing to deploy. Unset it and run again." >&2
+    exit 2
+  fi
   main "$@"
 fi

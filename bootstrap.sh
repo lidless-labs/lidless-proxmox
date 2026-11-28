@@ -18,6 +18,10 @@
 set -euo pipefail
 
 TOOL="${1:?usage: bootstrap.sh <tool> (run via the documented curl one-liner)}"
+if [[ ! "${TOOL}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  echo "bootstrap: invalid tool name: ${TOOL}" >&2
+  exit 2
+fi
 
 # VERSION is rewritten to the tag at release-cut time. LL_VERSION overrides it
 # for testing against a pre-release.
@@ -56,4 +60,6 @@ fi
 [[ -f "${entry}" ]] || { echo "bootstrap: deploy-one.sh not found in tarball" >&2; exit 1; }
 
 echo "bootstrap: verified. deploying ${TOOL}" >&2
+# Test-only seams must never cross the trust boundary into the verified tree.
+unset LL_TEST_MODE LL_TEST_TOOLS_DIR
 exec bash "${entry}" "${TOOL}"
