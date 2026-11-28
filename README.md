@@ -47,7 +47,7 @@ On a Proxmox VE host with a `vmbr0` bridge and `local-lvm` storage:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/lidless-labs/lidless-proxmox/v0.1.0/bootstrap.sh)" _ adguard
 ```
 
-It creates an unprivileged LXC, installs AdGuard Home pinned to `v0.107.52`, writes a full config (admin user, DNS on 53, web on 80, Quad9 DoH upstream), starts the service, and verifies DNS resolves and the web API answers before printing the container IP and the path to the generated admin password.
+It creates an unprivileged LXC, installs AdGuard Home pinned to `v0.107.80`, writes a full config (admin user, DNS on 53, web on 80, Quad9 DoH upstream), starts the service, and verifies DNS resolves and the web API answers before printing the container IP and the path to the generated admin password.
 
 To try it without touching production numbering, use the smoke band (VMID 9000-9099, hostname `ll-smoke-<tool>`):
 

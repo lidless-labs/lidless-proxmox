@@ -14,5 +14,12 @@
   "ports": [53, 80],
   "template_pattern": "debian-12-standard",
   "unprivileged": true,
-  "pinned": { "adguard_version": "v0.107.52" }
+  "pinned": {
+    "adguard_version": "v0.107.80",
+    "adguard_sha256_amd64": "28593bc761d71469abdbc6f39ca42cbed763ec92b63082c729177b037ed51d18",
+    "adguard_sha256_arm64": "d5e17d0d724418ddef8b7723ed8ade7eef4e621ec5b0e43a341859cca71a3d8f",
+    "adguard_source_repository": "https:\/\/github.com\/AdguardTeam\/AdGuardHome",
+    "adguard_release_url": "https:\/\/github.com\/AdguardTeam\/AdGuardHome\/releases\/tag\/v0.107.80",
+    "adguard_capture_date": "2026-11-03"
+  }
 }
