@@ -79,6 +79,36 @@ The optional [smoke reaper](tools/lidless-smoke-reaper.sh) selects containers by
 | `LL_REAPER_CONF_DIR` | `/etc/pve/lxc` | Container configuration directory used to check age. |
 | `LL_REAPER_LOG` | `/var/log/lidless-smoke-reaper.log` | Reaper log. |
 
+## Why not community-scripts/ProxmoxVE or hand-written LXC scripts?
+
+| Approach | Post-install verification gate | Opinionated Lidless stack parity | Transparency |
+| --- | --- | --- | --- |
+| **lidless-proxmox** | Verifies the service actually boots and answers after install | Matches Lidless Labs security and homelab conventions | Plain auditable Bash scripts |
+| `community-scripts/ProxmoxVE` | Broad catalog of 300+ apps | General-purpose community defaults | Plain Bash scripts |
+| Manual `pct create` | Manual checks | Fully custom | High repeat effort |
+
+Use `community-scripts/ProxmoxVE` when you want the widest catalog of general homelab apps. Use `lidless-proxmox` when you want repeatable Proxmox LXC installers that end with an automated functional verification gate so a broken container never looks green.
+
+## FAQ
+
+**Do these scripts run on the Proxmox VE host?**
+Yes. Each installer creates an LXC container on your Proxmox host and verifies the installed service before exiting 0.
+
+**Are the containers privileged or unprivileged?**
+Unprivileged by default unless a specific service explicitly documents otherwise.
+
+**Looking for a full multi-container SOC lab instead of single services?**
+See [soc-stack](https://github.com/lidless-labs/soc-stack), which deploys and cross-wires Wazuh, TheHive, Cortex, MISP, Zeek, Suricata, and MCP servers in one run.
+
+## Part of Lidless Labs
+
+`lidless-proxmox` is maintained by [Lidless Labs](https://lidless.dev) ([GitHub](https://github.com/lidless-labs)). Related Proxmox tools:
+
+- [soc-stack](https://github.com/lidless-labs/soc-stack) - one-command self-hosted SOC lab for Proxmox VE
+- [proxmox-mcp](https://github.com/lidless-labs/proxmox-mcp) - Proxmox VE MCP server and CLI with gated writes
+- [proxguard](https://github.com/lidless-labs/proxguard) - Proxmox VE CIS benchmark security auditor and remediation generator
+- [watchtower](https://github.com/lidless-labs/watchtower) - self-hosted NOC dashboard for LibreNMS and Proxmox VE
+
 ## Development
 
 From a source checkout with ShellCheck and `jq` available, initialize the pinned Bats submodules and run the checks used in [CI](.github/workflows/ci.yml). The unit tests mock Proxmox commands and run without a Proxmox host. CI also validates tool manifests.
